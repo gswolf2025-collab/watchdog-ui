@@ -47,7 +47,7 @@
   <button onclick="saveConfig()">Save My Schedule</button>
   <div id="status"></div>
 
-  <script>
+    <script>
     const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
     let currentSha = "";
 
@@ -105,30 +105,53 @@
 
     async function loadConfig() {
       const { url, token } = getApiUrl();
-      document.getElementById("status").innerText = "Loading...";
-      const res = await fetch(url, { headers: { Authorization: `token ${token}` } });
-      if (!res.ok) { document.getElementById("status").innerText = "Error — check Username & Token."; return; }
-      const data = await res.json();
-      currentSha = data.sha;
-      const cfg = JSON.parse(atob(data.content));
+      const statusEl = document.getElementById("status");
+      statusEl.innerText = "Connecting to GitHub...";
+      try {
+        const res = await fetch(url + "?t=" + Date.now(), {
+          headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" }
+        });
+        if (res.status === 404) {
+          currentSha = "";
+          statusEl.innerText = "Connected! (No schedule.json yet — tap Save to create it)";
+          return true;
+        }
+        if (!res.ok) {
+          statusEl.innerText = `❌ Error ${res.status}: Check Username, Repo Name, or Token.`;
+          return false;
+        }
+        const data = await res.json();
+        currentSha = data.sha;
+        const cfg = JSON.parse(atob(data.content.replace(/\n/g, "")));
 
-      ["claims", "trades", "commish", "settings", "lineup_swaps"].forEach(k => {
-        document.getElementById(`al_${k}`).checked = !!cfg.alerts?.[k];
-      });
-      DAYS.forEach(day => {
-        const d = cfg[day] || { mode: "off", school_start: 7, school_end: 15, bedtime: 23 };
-        document.getElementById(`${day}_mode`).value = d.mode;
-        toggleSchoolFields(day);
-        document.getElementById(`${day}_school_start`).value = d.school_start;
-        document.getElementById(`${day}_school_end`).value = d.school_end;
-        document.getElementById(`${day}_bedtime`).value = d.bedtime;
-      });
-      document.getElementById("status").innerText = "✅ Connected & Loaded!";
+        ["claims", "trades", "commish", "settings", "lineup_swaps"].forEach(k => {
+          document.getElementById(`al_${k}`).checked = !!cfg.alerts?.[k];
+        });
+        DAYS.forEach(day => {
+          const d = cfg[day] || { mode: "off", school_start: 7, school_end: 15, bedtime: 23 };
+          document.getElementById(`${day}_mode`).value = d.mode;
+          toggleSchoolFields(day);
+          document.getElementById(`${day}_school_start`).value = d.school_start;
+          document.getElementById(`${day}_school_end`).value = d.school_end;
+          document.getElementById(`${day}_bedtime`).value = d.bedtime;
+        });
+        statusEl.innerText = "✅ Connected & Loaded!";
+        return true;
+      } catch (err) {
+        statusEl.innerText = "❌ Network error: " + err.message;
+        return false;
+      }
     }
 
     async function saveConfig() {
       const { url, token } = getApiUrl();
-      if (!currentSha) await loadConfig();
+      const statusEl = document.getElementById("status");
+      if (!currentSha) {
+        const ok = await loadConfig();
+        if (!ok) return;
+      }
+      statusEl.innerText = "Saving schedule...";
+
       const newCfg = {
         timezone: "America/Chicago",
         alerts: {
@@ -148,21 +171,32 @@
         };
       });
 
-      const res = await fetch(url, {
-        method: "PUT",
-        headers: { Authorization: `token ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: "Update schedule from app",
-          content: btoa(JSON.stringify(newCfg, null, 2)),
-          sha: currentSha
-        })
-      });
-      if (res.ok) {
-        const updated = await res.json();
-        currentSha = updated.content.sha;
-        document.getElementById("status").innerText = "✅ Saved! Bot updated.";
-      } else {
-        document.getElementById("status").innerText = "❌ Save failed. Check token.";
+      const payload = {
+        message: "Update schedule from app",
+        content: btoa(JSON.stringify(newCfg, null, 2))
+      };
+      if (currentSha) payload.sha = currentSha;
+
+      try {
+        const res = await fetch(url, {
+          method: "PUT",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "application/vnd.github+json",
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          const updated = await res.json();
+          currentSha = updated.content.sha;
+          statusEl.innerText = "✅ Saved! Bot updated.";
+        } else {
+          const errData = await res.json();
+          statusEl.innerText = `❌ Save failed (${res.status}): ${errData.message}`;
+        }
+      } catch (err) {
+        statusEl.innerText = "❌ Save error: " + err.message;
       }
     }
   </script>
