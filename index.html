@@ -1,211 +1,84 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-  <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>League Watchdog App</title>
+  <title>League Watchdog</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #0f172a; color: #f8fafc; max-width: 500px; margin: 0 auto; padding: 16px; }
-    h1 { font-size: 1.35rem; color: #38bdf8; margin-bottom: 12px; text-align: center; }
-    .card { background: #1e293b; border-radius: 12px; padding: 14px; margin-bottom: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
-    .row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; }
-    input[type="text"], input[type="password"], select { background: #334155; color: #fff; border: 1px solid #475569; border-radius: 8px; padding: 7px 10px; font-size: 0.9rem; }
-    input[type="checkbox"] { width: 20px; height: 20px; accent-color: #38bdf8; }
-    .day-card { border-top: 1px solid #334155; padding-top: 12px; margin-top: 12px; }
-    .day-header { display: flex; justify-content: space-between; align-items: center; font-weight: bold; color: #7dd3fc; margin-bottom: 8px; }
-    .time-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 0.85rem; color: #cbd5e1; }
-    .time-grid label { display: flex; flex-direction: column; gap: 4px; }
-    button { width: 100%; background: #0284c7; color: white; border: none; padding: 14px; border-radius: 10px; font-size: 1rem; font-weight: bold; cursor: pointer; }
-    button:hover { background: #0369a1; }
-    #status { text-align: center; margin-top: 12px; font-weight: bold; color: #4ade80; }
+    body { font-family: -apple-system, sans-serif; background: #0f172a; color: #f8fafc; max-width: 480px; margin: 0 auto; padding: 14px; }
+    h2 { color: #38bdf8; text-align: center; margin: 8px 0 14px; }
+    .card { background: #1e293b; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+    .row { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; }
+    input[type="text"], input[type="password"], select { background: #334155; color: #fff; border: 1px solid #475569; border-radius: 6px; padding: 6px 8px; }
+    input[type="checkbox"] { width: 18px; height: 18px; }
+    .day { border-top: 1px solid #334155; padding-top: 10px; margin-top: 10px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.85rem; margin-top: 6px; }
+    button { width: 100%; background: #0284c7; color: #fff; border: none; padding: 12px; border-radius: 8px; font-size: 1rem; font-weight: bold; }
+    #status { text-align: center; margin-top: 10px; font-weight: bold; color: #4ade80; }
   </style>
 </head>
 <body>
-  <h1>🏈 League Watchdog Control</h1>
-
+  <h2>🏈 League Watchdog</h2>
   <div class="card">
-    <div class="row"><label>GitHub Username</label><input type="text" id="ghUser" placeholder="username" /></div>
-    <div class="row"><label>Repo Name</label><input type="text" id="ghRepo" value="yahoo-audit-bot" /></div>
-    <div class="row"><label>GitHub Token</label><input type="password" id="ghToken" placeholder="ghp_..." /></div>
-    <button onclick="loadConfig()" style="background:#334155; padding:10px; margin-top:6px;">Connect & Load Settings</button>
+    <div class="row"><span>Username</span><input type="text" id="ghUser" /></div>
+    <div class="row"><span>Repo</span><input type="text" id="ghRepo" value="yahoo-audit-bot" /></div>
+    <div class="row"><span>Token</span><input type="password" id="ghToken" /></div>
+    <button type="button" id="btnLoad" style="background:#334155; padding:9px;">Connect & Load</button>
   </div>
-
   <div class="card">
-    <strong style="color:#94a3b8; font-size:0.85rem; text-transform:uppercase;">Alert Triggers</strong>
-    <div class="row"><label>Waiver Claims & Adds</label><input type="checkbox" id="al_claims" checked /></div>
-    <div class="row"><label>Trades</label><input type="checkbox" id="al_trades" checked /></div>
-    <div class="row"><label>Commish Moves & Cheating</label><input type="checkbox" id="al_commish" checked /></div>
-    <div class="row"><label>League Setting Changes</label><input type="checkbox" id="al_settings" checked /></div>
-    <div class="row"><label>Bench/Starter Lineup Swaps</label><input type="checkbox" id="al_lineup_swaps" /></div>
+    <div class="row"><span>Claims & Adds</span><input type="checkbox" id="al_claims" checked /></div>
+    <div class="row"><span>Trades</span><input type="checkbox" id="al_trades" checked /></div>
+    <div class="row"><span>Commish & Cheating</span><input type="checkbox" id="al_commish" checked /></div>
+    <div class="row"><span>Rule Changes</span><input type="checkbox" id="al_settings" checked /></div>
+    <div class="row"><span>Lineup Swaps</span><input type="checkbox" id="al_lineup_swaps" /></div>
   </div>
-
-  <div class="card">
-    <strong style="color:#94a3b8; font-size:0.85rem; text-transform:uppercase;">Weekly Schedule</strong>
-    <div id="daysContainer"></div>
-  </div>
-
-  <button onclick="saveConfig()">Save My Schedule</button>
-  <div id="status"></div>
-
-    <script>
-    const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-    let currentSha = "";
-
-    ["ghUser", "ghRepo", "ghToken"].forEach(id => {
-      if (localStorage.getItem(id)) document.getElementById(id).value = localStorage.getItem(id);
+  <div class="card" id="daysBox"></div>
+  <button type="button" id="btnSave">Save My Schedule</button>
+  <div id="status">Ready.</div>
+  <script>
+    const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+    let sha = "";
+    ["ghUser","ghRepo","ghToken"].forEach(k => { if(localStorage.getItem(k)) document.getElementById(k).value = localStorage.getItem(k); });
+    const hrs = s => Array.from({length:24},(_,h)=>`<option value="${h}" ${h===s?"selected":""}>${h===0?"12 AM":h<12?h+" AM":h===12?"12 PM":(h-12)+" PM"}</option>`).join("");
+    const box = document.getElementById("daysBox");
+    DAYS.forEach(d => {
+      const wknd = d==="Saturday"||d==="Sunday";
+      box.innerHTML += `<div class="day"><div class="row"><b>${d}</b><select id="${d}_m"><option value="school" ${!wknd?"selected":""}>School Day</option><option value="instant" ${wknd?"selected":""}>Instant All Day</option><option value="off">Off</option></select></div><div class="grid" id="${d}_g"><label id="${d}_l1">School Start<select id="${d}_s1">${hrs(7)}</select></label><label id="${d}_l2">School End / Start<select id="${d}_s2">${hrs(wknd?9:15)}</select></label><label style="grid-column:span 2">Stop Pinging<select id="${d}_b">${hrs(23)}</select></label></div></div>`;
     });
-
-    function hourOptions(selected) {
-      let html = "";
-      for (let h = 0; h < 24; h++) {
-        const ampm = h === 0 ? "12:00 AM" : h < 12 ? `${h}:00 AM` : h === 12 ? "12:00 PM" : `${h-12}:00 PM`;
-        html += `<option value="${h}" ${h === selected ? "selected" : ""}>${ampm}</option>`;
-      }
-      return html;
-    }
-
-    const container = document.getElementById("daysContainer");
-    DAYS.forEach(day => {
-      const isWeekend = (day === "Saturday" || day === "Sunday");
-      container.innerHTML += `
-        <div class="day-card">
-          <div class="day-header">
-            <span>${day}</span>
-            <select id="${day}_mode" onchange="toggleSchoolFields('${day}')">
-              <option value="school" ${!isWeekend ? "selected" : ""}>School Day (Quiet -> Recap)</option>
-              <option value="instant" ${isWeekend ? "selected" : ""}>Instant All Day</option>
-              <option value="off">Off (Silent)</option>
-            </select>
-          </div>
-          <div class="time-grid" id="${day}_grid">
-            <label id="${day}_s1">Quiet Starts (School)<select id="${day}_school_start">${hourOptions(7)}</select></label>
-            <label id="${day}_s2">School Ends (Recap Sent)<select id="${day}_school_end">${hourOptions(15)}</select></label>
-            <label style="grid-column: span 2;">Stop Pinging At (Bedtime)<select id="${day}_bedtime">${hourOptions(23)}</select></label>
-          </div>
-        </div>`;
-      toggleSchoolFields(day);
-    });
-
-    function toggleSchoolFields(day) {
-      const mode = document.getElementById(`${day}_mode`).value;
-      document.getElementById(`${day}_grid`).style.display = mode === "off" ? "none" : "grid";
-      document.getElementById(`${day}_s1`).style.display = mode === "school" ? "flex" : "none";
-      document.getElementById(`${day}_s2`).innerHTML = mode === "school"
-        ? `School Ends (Recap Sent)<select id="${day}_school_end">${hourOptions(15)}</select>`
-        : `Start Pinging At<select id="${day}_school_end">${hourOptions(9)}</select>`;
-    }
-
-        function getApiUrl() {
-      const u = document.getElementById("ghUser").value.replace(/https?:\/\/github\.com\//gi, "").replace(/[^a-zA-Z0-9-]/g, "");
-      const r = document.getElementById("ghRepo").value.replace(/[^a-zA-Z0-9._-]/g, "");
-      const t = document.getElementById("ghToken").value.replace(/\s+/g, "");
-      document.getElementById("ghUser").value = u;
-      document.getElementById("ghRepo").value = r;
-      document.getElementById("ghToken").value = t;
-      localStorage.setItem("ghUser", u);
-      localStorage.setItem("ghRepo", r);
-      localStorage.setItem("ghToken", t);
-      return { url: `https://github.com{u}/${r}/contents/schedule.json`, token: t };
-    }
-
-    }
-
-    async function loadConfig() {
-      const { url, token } = getApiUrl();
-      const statusEl = document.getElementById("status");
-      statusEl.innerText = "Connecting to GitHub...";
+    const upd = d => { const m=document.getElementById(d+"_m").value; document.getElementById(d+"_g").style.display=m==="off"?"none":"grid"; document.getElementById(d+"_l1").style.display=m==="school"?"block":"none"; };
+    DAYS.forEach(d => { upd(d); document.getElementById(d+"_m").onchange=()=>upd(d); });
+    const api = () => {
+      const u=document.getElementById("ghUser").value.replace(/https?:\/\/github\.com\//gi,"").replace(/[^a-zA-Z0-9-]/g,"");
+      const r=document.getElementById("ghRepo").value.replace(/[^a-zA-Z0-9._-]/g,"");
+      const t=document.getElementById("ghToken").value.replace(/\s+/g,"");
+      localStorage.setItem("ghUser",u); localStorage.setItem("ghRepo",r); localStorage.setItem("ghToken",t);
+      return { url:`https://github.com{u}/${r}/contents/schedule.json`, token:t };
+    };
+    const st = msg => document.getElementById("status").innerText = msg;
+    async function load() {
+      const {url,token} = api(); st("Connecting...");
       try {
-        const res = await fetch(url + "?t=" + Date.now(), {
-          headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" }
-        });
-        if (res.status === 404) {
-          currentSha = "";
-          statusEl.innerText = "Connected! (No schedule.json yet — tap Save to create it)";
-          return true;
-        }
-        if (!res.ok) {
-          statusEl.innerText = `❌ Error ${res.status}: Check Username, Repo Name, or Token.`;
-          return false;
-        }
-        const data = await res.json();
-        currentSha = data.sha;
-        const cfg = JSON.parse(atob(data.content.replace(/\n/g, "")));
-
-        ["claims", "trades", "commish", "settings", "lineup_swaps"].forEach(k => {
-          document.getElementById(`al_${k}`).checked = !!cfg.alerts?.[k];
-        });
-        DAYS.forEach(day => {
-          const d = cfg[day] || { mode: "off", school_start: 7, school_end: 15, bedtime: 23 };
-          document.getElementById(`${day}_mode`).value = d.mode;
-          toggleSchoolFields(day);
-          document.getElementById(`${day}_school_start`).value = d.school_start;
-          document.getElementById(`${day}_school_end`).value = d.school_end;
-          document.getElementById(`${day}_bedtime`).value = d.bedtime;
-        });
-        statusEl.innerText = "✅ Connected & Loaded!";
-        return true;
-      } catch (err) {
-        statusEl.innerText = "❌ Network error: " + err.message;
-        return false;
-      }
+        const res = await fetch(url+"?t="+Date.now(), {headers:{Authorization:`token ${token}`}});
+        if(res.status===404){ sha=""; st("✅ Connected! Tap Save My Schedule."); return true; }
+        if(!res.ok){ st("❌ Error "+res.status+" — check Username/Token"); return false; }
+        const data = await res.json(); sha = data.sha;
+        const cfg = JSON.parse(atob(data.content.replace(/\n/g,"")));
+        ["claims","trades","commish","settings","lineup_swaps"].forEach(k=>document.getElementById("al_"+k).checked=!!cfg.alerts?.[k]);
+        DAYS.forEach(d=>{ const x=cfg[d]||{mode:"off",school_start:7,school_end:15,bedtime:23}; document.getElementById(d+"_m").value=x.mode; upd(d); document.getElementById(d+"_s1").value=x.school_start; document.getElementById(d+"_s2").value=x.school_end; document.getElementById(d+"_b").value=x.bedtime; });
+        st("✅ Loaded!"); return true;
+      } catch(e){ st("❌ Network error (turn off school Wi-Fi if blocked): "+e.message); return false; }
     }
-
-    async function saveConfig() {
-      const { url, token } = getApiUrl();
-      const statusEl = document.getElementById("status");
-      if (!currentSha) {
-        const ok = await loadConfig();
-        if (!ok) return;
-      }
-      statusEl.innerText = "Saving schedule...";
-
-      const newCfg = {
-        timezone: "America/Chicago",
-        alerts: {
-          claims: document.getElementById("al_claims").checked,
-          trades: document.getElementById("al_trades").checked,
-          commish: document.getElementById("al_commish").checked,
-          settings: document.getElementById("al_settings").checked,
-          lineup_swaps: document.getElementById("al_lineup_swaps").checked
-        }
-      };
-      DAYS.forEach(day => {
-        newCfg[day] = {
-          mode: document.getElementById(`${day}_mode`).value,
-          school_start: parseInt(document.getElementById(`${day}_school_start`).value),
-          school_end: parseInt(document.getElementById(`${day}_school_end`).value),
-          bedtime: parseInt(document.getElementById(`${day}_bedtime`).value)
-        };
-      });
-
-      const payload = {
-        message: "Update schedule from app",
-        content: btoa(JSON.stringify(newCfg, null, 2))
-      };
-      if (currentSha) payload.sha = currentSha;
-
+    async function save() {
+      const {url,token} = api(); if(!sha && !(await load())) return; st("Saving...");
+      const cfg = { timezone:"America/Chicago", alerts:{ claims:al_claims.checked, trades:al_trades.checked, commish:al_commish.checked, settings:al_settings.checked, lineup_swaps:al_lineup_swaps.checked } };
+      DAYS.forEach(d=>{ cfg[d]={ mode:document.getElementById(d+"_m").value, school_start:+document.getElementById(d+"_s1").value, school_end:+document.getElementById(d+"_s2").value, bedtime:+document.getElementById(d+"_b").value }; });
+      const body = { message:"Update schedule", content:btoa(JSON.stringify(cfg,null,2)) }; if(sha) body.sha=sha;
       try {
-        const res = await fetch(url, {
-          method: "PUT",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/vnd.github+json",
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(payload)
-        });
-        if (res.ok) {
-          const updated = await res.json();
-          currentSha = updated.content.sha;
-          statusEl.innerText = "✅ Saved! Bot updated.";
-        } else {
-          const errData = await res.json();
-          statusEl.innerText = `❌ Save failed (${res.status}): ${errData.message}`;
-        }
-      } catch (err) {
-        statusEl.innerText = "❌ Save error: " + err.message;
-      }
+        const res = await fetch(url, {method:"PUT", headers:{Authorization:`token ${token}`,"Content-Type":"application/json"}, body:JSON.stringify(body)});
+        if(res.ok){ sha=(await res.json()).content.sha; st("✅ Saved! Bot updated."); }
+        else st("❌ Save error "+res.status);
+      } catch(e){ st("❌ Error: "+e.message); }
     }
+    btnLoad.onclick = load; btnSave.onclick = save;
   </script>
 </body>
 </html>
