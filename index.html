@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>League Watchdog App</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #0f172a; color: #f8fafc; max-width: 500px; margin: 0 auto; padding: 16px; }
+    h1 { font-size: 1.35rem; color: #38bdf8; margin-bottom: 12px; text-align: center; }
+    .card { background: #1e293b; border-radius: 12px; padding: 14px; margin-bottom: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
+    .row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; }
+    input[type="text"], input[type="password"], select { background: #334155; color: #fff; border: 1px solid #475569; border-radius: 8px; padding: 7px 10px; font-size: 0.9rem; }
+    input[type="checkbox"] { width: 20px; height: 20px; accent-color: #38bdf8; }
+    .day-card { border-top: 1px solid #334155; padding-top: 12px; margin-top: 12px; }
+    .day-header { display: flex; justify-content: space-between; align-items: center; font-weight: bold; color: #7dd3fc; margin-bottom: 8px; }
+    .time-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 0.85rem; color: #cbd5e1; }
+    .time-grid label { display: flex; flex-direction: column; gap: 4px; }
+    button { width: 100%; background: #0284c7; color: white; border: none; padding: 14px; border-radius: 10px; font-size: 1rem; font-weight: bold; cursor: pointer; }
+    button:hover { background: #0369a1; }
+    #status { text-align: center; margin-top: 12px; font-weight: bold; color: #4ade80; }
+  </style>
+</head>
+<body>
+  <h1>🏈 League Watchdog Control</h1>
+
+  <div class="card">
+    <div class="row"><label>GitHub Username</label><input type="text" id="ghUser" placeholder="username" /></div>
+    <div class="row"><label>Repo Name</label><input type="text" id="ghRepo" value="yahoo-audit-bot" /></div>
+    <div class="row"><label>GitHub Token</label><input type="password" id="ghToken" placeholder="ghp_..." /></div>
+    <button onclick="loadConfig()" style="background:#334155; padding:10px; margin-top:6px;">Connect & Load Settings</button>
+  </div>
+
+  <div class="card">
+    <strong style="color:#94a3b8; font-size:0.85rem; text-transform:uppercase;">Alert Triggers</strong>
+    <div class="row"><label>Waiver Claims & Adds</label><input type="checkbox" id="al_claims" checked /></div>
+    <div class="row"><label>Trades</label><input type="checkbox" id="al_trades" checked /></div>
+    <div class="row"><label>Commish Moves & Cheating</label><input type="checkbox" id="al_commish" checked /></div>
+    <div class="row"><label>League Setting Changes</label><input type="checkbox" id="al_settings" checked /></div>
+    <div class="row"><label>Bench/Starter Lineup Swaps</label><input type="checkbox" id="al_lineup_swaps" /></div>
+  </div>
+
+  <div class="card">
+    <strong style="color:#94a3b8; font-size:0.85rem; text-transform:uppercase;">Weekly Schedule</strong>
+    <div id="daysContainer"></div>
+  </div>
+
+  <button onclick="saveConfig()">Save My Schedule</button>
+  <div id="status"></div>
+
+  <script>
+    const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    let currentSha = "";
+
+    ["ghUser", "ghRepo", "ghToken"].forEach(id => {
+      if (localStorage.getItem(id)) document.getElementById(id).value = localStorage.getItem(id);
+    });
+
+    function hourOptions(selected) {
+      let html = "";
+      for (let h = 0; h < 24; h++) {
+        const ampm = h === 0 ? "12:00 AM" : h < 12 ? `${h}:00 AM` : h === 12 ? "12:00 PM" : `${h-12}:00 PM`;
+        html += `<option value="${h}" ${h === selected ? "selected" : ""}>${ampm}</option>`;
+      }
+      return html;
+    }
+
+    const container = document.getElementById("daysContainer");
+    DAYS.forEach(day => {
+      const isWeekend = (day === "Saturday" || day === "Sunday");
+      container.innerHTML += `
+        <div class="day-card">
+          <div class="day-header">
+            <span>${day}</span>
+            <select id="${day}_mode" onchange="toggleSchoolFields('${day}')">
+              <option value="school" ${!isWeekend ? "selected" : ""}>School Day (Quiet -> Recap)</option>
+              <option value="instant" ${isWeekend ? "selected" : ""}>Instant All Day</option>
+              <option value="off">Off (Silent)</option>
+            </select>
+          </div>
+          <div class="time-grid" id="${day}_grid">
+            <label id="${day}_s1">Quiet Starts (School)<select id="${day}_school_start">${hourOptions(7)}</select></label>
+            <label id="${day}_s2">School Ends (Recap Sent)<select id="${day}_school_end">${hourOptions(15)}</select></label>
+            <label style="grid-column: span 2;">Stop Pinging At (Bedtime)<select id="${day}_bedtime">${hourOptions(23)}</select></label>
+          </div>
+        </div>`;
+      toggleSchoolFields(day);
+    });
+
+    function toggleSchoolFields(day) {
+      const mode = document.getElementById(`${day}_mode`).value;
+      document.getElementById(`${day}_grid`).style.display = mode === "off" ? "none" : "grid";
+      document.getElementById(`${day}_s1`).style.display = mode === "school" ? "flex" : "none";
+      document.getElementById(`${day}_s2`).innerHTML = mode === "school"
+        ? `School Ends (Recap Sent)<select id="${day}_school_end">${hourOptions(15)}</select>`
+        : `Start Pinging At<select id="${day}_school_end">${hourOptions(9)}</select>`;
+    }
+
+    function getApiUrl() {
+      const u = document.getElementById("ghUser").value.trim();
+      const r = document.getElementById("ghRepo").value.trim();
+      const t = document.getElementById("ghToken").value.trim();
+      localStorage.setItem("ghUser", u); localStorage.setItem("ghRepo", r); localStorage.setItem("ghToken", t);
+      return { url: `https://github.com{u}/${r}/contents/schedule.json`, token: t };
+    }
+
+    async function loadConfig() {
+      const { url, token } = getApiUrl();
+      document.getElementById("status").innerText = "Loading...";
+      const res = await fetch(url, { headers: { Authorization: `token ${token}` } });
+      if (!res.ok) { document.getElementById("status").innerText = "Error — check Username & Token."; return; }
+      const data = await res.json();
+      currentSha = data.sha;
+      const cfg = JSON.parse(atob(data.content));
+
+      ["claims", "trades", "commish", "settings", "lineup_swaps"].forEach(k => {
+        document.getElementById(`al_${k}`).checked = !!cfg.alerts?.[k];
+      });
+      DAYS.forEach(day => {
+        const d = cfg[day] || { mode: "off", school_start: 7, school_end: 15, bedtime: 23 };
+        document.getElementById(`${day}_mode`).value = d.mode;
+        toggleSchoolFields(day);
+        document.getElementById(`${day}_school_start`).value = d.school_start;
+        document.getElementById(`${day}_school_end`).value = d.school_end;
+        document.getElementById(`${day}_bedtime`).value = d.bedtime;
+      });
+      document.getElementById("status").innerText = "✅ Connected & Loaded!";
+    }
+
+    async function saveConfig() {
+      const { url, token } = getApiUrl();
+      if (!currentSha) await loadConfig();
+      const newCfg = {
+        timezone: "America/Chicago",
+        alerts: {
+          claims: document.getElementById("al_claims").checked,
+          trades: document.getElementById("al_trades").checked,
+          commish: document.getElementById("al_commish").checked,
+          settings: document.getElementById("al_settings").checked,
+          lineup_swaps: document.getElementById("al_lineup_swaps").checked
+        }
+      };
+      DAYS.forEach(day => {
+        newCfg[day] = {
+          mode: document.getElementById(`${day}_mode`).value,
+          school_start: parseInt(document.getElementById(`${day}_school_start`).value),
+          school_end: parseInt(document.getElementById(`${day}_school_end`).value),
+          bedtime: parseInt(document.getElementById(`${day}_bedtime`).value)
+        };
+      });
+
+      const res = await fetch(url, {
+        method: "PUT",
+        headers: { Authorization: `token ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: "Update schedule from app",
+          content: btoa(JSON.stringify(newCfg, null, 2)),
+          sha: currentSha
+        })
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        currentSha = updated.content.sha;
+        document.getElementById("status").innerText = "✅ Saved! Bot updated.";
+      } else {
+        document.getElementById("status").innerText = "❌ Save failed. Check token.";
+      }
+    }
+  </script>
+</body>
+</html>
