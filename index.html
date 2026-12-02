@@ -95,12 +95,19 @@
         : `Start Pinging At<select id="${day}_school_end">${hourOptions(9)}</select>`;
     }
 
-    function getApiUrl() {
-      const u = document.getElementById("ghUser").value.trim();
-      const r = document.getElementById("ghRepo").value.trim();
-      const t = document.getElementById("ghToken").value.trim();
-      localStorage.setItem("ghUser", u); localStorage.setItem("ghRepo", r); localStorage.setItem("ghToken", t);
+        function getApiUrl() {
+      const u = document.getElementById("ghUser").value.replace(/https?:\/\/github\.com\//gi, "").replace(/[^a-zA-Z0-9-]/g, "");
+      const r = document.getElementById("ghRepo").value.replace(/[^a-zA-Z0-9._-]/g, "");
+      const t = document.getElementById("ghToken").value.replace(/\s+/g, "");
+      document.getElementById("ghUser").value = u;
+      document.getElementById("ghRepo").value = r;
+      document.getElementById("ghToken").value = t;
+      localStorage.setItem("ghUser", u);
+      localStorage.setItem("ghRepo", r);
+      localStorage.setItem("ghToken", t);
       return { url: `https://github.com{u}/${r}/contents/schedule.json`, token: t };
+    }
+
     }
 
     async function loadConfig() {
