@@ -2,7 +2,7 @@
 <html>
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>League Watchdog</title>
+  <title>League Watchdog v3</title>
   <style>
     body { font-family: -apple-system, sans-serif; background: #0f172a; color: #f8fafc; max-width: 480px; margin: 0 auto; padding: 14px; }
     h2 { color: #38bdf8; text-align: center; margin: 8px 0 14px; }
@@ -17,7 +17,7 @@
   </style>
 </head>
 <body>
-  <h2>🏈 League Watchdog</h2>
+  <h2>🏈 League Watchdog v3</h2>
   <div class="card">
     <div class="row"><span>Username</span><input type="text" id="ghUser" autocapitalize="none" autocorrect="off" /></div>
     <div class="row"><span>Repo</span><input type="text" id="ghRepo" value="yahoo-audit-bot" autocapitalize="none" autocorrect="off" /></div>
@@ -33,16 +33,16 @@
   </div>
   <div class="card" id="daysBox"></div>
   <button type="button" id="btnSave">Save My Schedule</button>
-  <div id="status">Ready.</div>
+  <div id="status">Ready (v3).</div>
   <script>
     const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
     let sha = "";
     ["ghUser","ghRepo","ghToken"].forEach(k => { if(localStorage.getItem(k)) document.getElementById(k).value = localStorage.getItem(k); });
-    const hrs = s => Array.from({length:24},(_,h)=>`<option value="${h}" ${h===s?"selected":""}>${h===0?"12 AM":h<12?h+" AM":h===12?"12 PM":(h-12)+" PM"}</option>`).join("");
+    const hrs = s => Array.from({length:24},(_,h)=>'<option value="'+h+'" '+(h===s?"selected":"")+'>'+(h===0?"12 AM":h<12?h+" AM":h===12?"12 PM":(h-12)+" PM")+'</option>').join("");
     const box = document.getElementById("daysBox");
     DAYS.forEach(d => {
       const wknd = d==="Saturday"||d==="Sunday";
-      box.innerHTML += `<div class="day"><div class="row"><b>${d}</b><select id="${d}_m"><option value="school" ${!wknd?"selected":""}>School Day</option><option value="instant" ${wknd?"selected":""}>Instant All Day</option><option value="off">Off</option></select></div><div class="grid" id="${d}_g"><label id="${d}_l1">School Start<select id="${d}_s1">${hrs(7)}</select></label><label id="${d}_l2">School End / Start<select id="${d}_s2">${hrs(wknd?9:15)}</select></label><label style="grid-column:span 2">Stop Pinging<select id="${d}_b">${hrs(23)}</select></label></div></div>`;
+      box.innerHTML += '<div class="day"><div class="row"><b>'+d+'</b><select id="'+d+'_m"><option value="school" '+(!wknd?"selected":"")+'>School Day</option><option value="instant" '+(wknd?"selected":"")+'>Instant All Day</option><option value="off">Off</option></select></div><div class="grid" id="'+d+'_g"><label id="'+d+'_l1">School Start<select id="'+d+'_s1">'+hrs(7)+'</select></label><label id="'+d+'_l2">School End / Start<select id="'+d+'_s2">'+hrs(wknd?9:15)+'</select></label><label style="grid-column:span 2">Stop Pinging<select id="'+d+'_b">'+hrs(23)+'</select></label></div></div>';
     });
     const upd = d => { const m=document.getElementById(d+"_m").value; document.getElementById(d+"_g").style.display=m==="off"?"none":"grid"; document.getElementById(d+"_l1").style.display=m==="school"?"block":"none"; };
     DAYS.forEach(d => { upd(d); document.getElementById(d+"_m").onchange=()=>upd(d); });
@@ -51,13 +51,13 @@
       const r=document.getElementById("ghRepo").value.trim();
       const t=document.getElementById("ghToken").value.trim();
       localStorage.setItem("ghUser",u); localStorage.setItem("ghRepo",r); localStorage.setItem("ghToken",t);
-            return { url: `https://github.com{u}/${r}/contents/schedule.json`, token: t };
+      return { url: "https://github.com" + u + "/" + r + "/contents/schedule.json", token: t };
     };
     const st = msg => document.getElementById("status").innerText = msg;
     async function load() {
       const {url,token} = api(); st("Trying: " + url);
       try {
-        const res = await fetch(url, { cache: "no-store", headers: { Authorization: `Bearer ${token}` } });
+        const res = await fetch(url, { cache: "no-store", headers: { Authorization: "Bearer " + token } });
         if(res.status===404){ sha=""; st("✅ Connected! Tap Save My Schedule."); return true; }
         if(!res.ok){ st("❌ Error "+res.status+" on "+url); return false; }
         const data = await res.json(); sha = data.sha;
@@ -73,7 +73,7 @@
       DAYS.forEach(d=>{ cfg[d]={ mode:document.getElementById(d+"_m").value, school_start:+document.getElementById(d+"_s1").value, school_end:+document.getElementById(d+"_s2").value, bedtime:+document.getElementById(d+"_b").value }; });
       const body = { message:"Update schedule", content:btoa(JSON.stringify(cfg,null,2)) }; if(sha) body.sha=sha;
       try {
-        const res = await fetch(url, {method:"PUT", headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"}, body:JSON.stringify(body)});
+        const res = await fetch(url, {method:"PUT", headers:{Authorization:"Bearer " + token,"Content-Type":"application/json"}, body:JSON.stringify(body)});
         if(res.ok){ sha=(await res.json()).content.sha; st("✅ Saved! Bot updated."); }
         else st("❌ Save error "+res.status);
       } catch(e){ st("❌ Error: "+e.message); }
