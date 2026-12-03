@@ -13,15 +13,15 @@
     .day { border-top: 1px solid #334155; padding-top: 10px; margin-top: 10px; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.85rem; margin-top: 6px; }
     button { width: 100%; background: #0284c7; color: #fff; border: none; padding: 12px; border-radius: 8px; font-size: 1rem; font-weight: bold; }
-    #status { text-align: center; margin-top: 10px; font-weight: bold; color: #4ade80; }
+    #status { text-align: center; margin-top: 10px; font-weight: bold; color: #4ade80; word-break: break-word; }
   </style>
 </head>
 <body>
   <h2>🏈 League Watchdog</h2>
   <div class="card">
-    <div class="row"><span>Username</span><input type="text" id="ghUser" /></div>
-    <div class="row"><span>Repo</span><input type="text" id="ghRepo" value="yahoo-audit-bot" /></div>
-    <div class="row"><span>Token</span><input type="password" id="ghToken" /></div>
+    <div class="row"><span>Username</span><input type="text" id="ghUser" autocapitalize="none" autocorrect="off" /></div>
+    <div class="row"><span>Repo</span><input type="text" id="ghRepo" value="yahoo-audit-bot" autocapitalize="none" autocorrect="off" /></div>
+    <div class="row"><span>Token</span><input type="password" id="ghToken" autocapitalize="none" autocorrect="off" /></div>
     <button type="button" id="btnLoad" style="background:#334155; padding:9px;">Connect & Load</button>
   </div>
   <div class="card">
@@ -47,25 +47,25 @@
     const upd = d => { const m=document.getElementById(d+"_m").value; document.getElementById(d+"_g").style.display=m==="off"?"none":"grid"; document.getElementById(d+"_l1").style.display=m==="school"?"block":"none"; };
     DAYS.forEach(d => { upd(d); document.getElementById(d+"_m").onchange=()=>upd(d); });
     const api = () => {
-      const u=document.getElementById("ghUser").value.replace(/https?:\/\/github\.com\//gi,"").replace(/[^a-zA-Z0-9-]/g,"");
-      const r=document.getElementById("ghRepo").value.replace(/[^a-zA-Z0-9._-]/g,"");
-      const t=document.getElementById("ghToken").value.replace(/\s+/g,"");
+      const u=document.getElementById("ghUser").value.trim().replace(/^@+/,"");
+      const r=document.getElementById("ghRepo").value.trim();
+      const t=document.getElementById("ghToken").value.trim();
       localStorage.setItem("ghUser",u); localStorage.setItem("ghRepo",r); localStorage.setItem("ghToken",t);
       return { url:`https://github.com{u}/${r}/contents/schedule.json`, token:t };
     };
     const st = msg => document.getElementById("status").innerText = msg;
     async function load() {
-      const {url,token} = api(); st("Connecting...");
+      const {url,token} = api(); st("Trying: " + url);
       try {
-        const res = await fetch(url+"?t="+Date.now(), {headers:{Authorization:`token ${token}`}});
+        const res = await fetch(url, { cache: "no-store", headers: { Authorization: `Bearer ${token}` } });
         if(res.status===404){ sha=""; st("✅ Connected! Tap Save My Schedule."); return true; }
-        if(!res.ok){ st("❌ Error "+res.status+" — check Username/Token"); return false; }
+        if(!res.ok){ st("❌ Error "+res.status+" on "+url); return false; }
         const data = await res.json(); sha = data.sha;
         const cfg = JSON.parse(atob(data.content.replace(/\n/g,"")));
         ["claims","trades","commish","settings","lineup_swaps"].forEach(k=>document.getElementById("al_"+k).checked=!!cfg.alerts?.[k]);
         DAYS.forEach(d=>{ const x=cfg[d]||{mode:"off",school_start:7,school_end:15,bedtime:23}; document.getElementById(d+"_m").value=x.mode; upd(d); document.getElementById(d+"_s1").value=x.school_start; document.getElementById(d+"_s2").value=x.school_end; document.getElementById(d+"_b").value=x.bedtime; });
         st("✅ Loaded!"); return true;
-      } catch(e){ st("❌ Network error (turn off school Wi-Fi if blocked): "+e.message); return false; }
+      } catch(e){ st("❌ Failed ("+url+"): "+e.message); return false; }
     }
     async function save() {
       const {url,token} = api(); if(!sha && !(await load())) return; st("Saving...");
@@ -73,7 +73,7 @@
       DAYS.forEach(d=>{ cfg[d]={ mode:document.getElementById(d+"_m").value, school_start:+document.getElementById(d+"_s1").value, school_end:+document.getElementById(d+"_s2").value, bedtime:+document.getElementById(d+"_b").value }; });
       const body = { message:"Update schedule", content:btoa(JSON.stringify(cfg,null,2)) }; if(sha) body.sha=sha;
       try {
-        const res = await fetch(url, {method:"PUT", headers:{Authorization:`token ${token}`,"Content-Type":"application/json"}, body:JSON.stringify(body)});
+        const res = await fetch(url, {method:"PUT", headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"}, body:JSON.stringify(body)});
         if(res.ok){ sha=(await res.json()).content.sha; st("✅ Saved! Bot updated."); }
         else st("❌ Save error "+res.status);
       } catch(e){ st("❌ Error: "+e.message); }
