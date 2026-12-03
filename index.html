@@ -51,7 +51,7 @@
       const r=document.getElementById("ghRepo").value.trim();
       const t=document.getElementById("ghToken").value.trim();
       localStorage.setItem("ghUser",u); localStorage.setItem("ghRepo",r); localStorage.setItem("ghToken",t);
-      return { url:`https://github.com{u}/${r}/contents/schedule.json`, token:t };
+            return { url: `https://github.com{u}/${r}/contents/schedule.json`, token: t };
     };
     const st = msg => document.getElementById("status").innerText = msg;
     async function load() {
